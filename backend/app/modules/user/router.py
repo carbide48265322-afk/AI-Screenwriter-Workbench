@@ -1,6 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Form
 from sqlalchemy.ext.asyncio import AsyncSession
-from typing import List
 
 from app.db.session import get_db
 from app.modules.user.schema import UserCreate, UserResponse, UserUpdate, Token
@@ -34,8 +33,8 @@ async def register_user(
 
 @router.post("/login", response_model=Token)
 async def login_user(
-    email: str,
-    password: str,
+    email: str = Form(...),
+    password: str = Form(...),
     db: AsyncSession = Depends(get_db)
 ):
     """Authenticate user and return tokens."""
@@ -95,7 +94,3 @@ async def update_current_user(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="User update failed"
         )
-
-
-# Import auth dependencies
-from app.core.auth import get_current_user

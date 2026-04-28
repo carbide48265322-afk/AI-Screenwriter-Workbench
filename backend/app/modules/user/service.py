@@ -57,9 +57,12 @@ class UserService:
         """Authenticate user with email and password."""
         user = await self.get_user_by_email(email)
         if not user:
+            logger.warning("failed_login_attempt", email=email, reason="user_not_found")
             return None
 
+        # Verify password
         if not verify_password(password, user.hashed_password):
+            logger.warning("failed_login_attempt", user_id=str(user.id), email=email)
             return None
 
         return user
@@ -106,3 +109,10 @@ class UserService:
             .limit(limit)
         )
         return result.scalars().all()
+
+    async def check_email_exists(self, email: str) -> bool:
+        """Check if email already exists."""
+        result = await self.db.execute(
+            select(User).where(User.email == email)
+        )
+        return result.scalar_one_or_none() is not None
