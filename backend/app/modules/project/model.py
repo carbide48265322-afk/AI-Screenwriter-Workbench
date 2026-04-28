@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, DateTime, Text, Integer, ForeignKey, func, JSON, Enum as SQLEnum
+from sqlalchemy import Column, String, DateTime, Text, Integer, ForeignKey, func, JSON, Enum as SQLEnum, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import declarative_base, relationship
 import uuid
@@ -206,7 +206,7 @@ class NodeResource(Base):
     # Constraints
     __table_args__ = (
         # Ensure unique node-resource pairs
-        {"sqlite_name": "unique_node_resource"},
+        UniqueConstraint('node_id', 'resource_id', name='unique_node_resource'),
     )
 
     def __repr__(self):

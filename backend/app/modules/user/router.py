@@ -5,7 +5,8 @@ from typing import List
 from app.db.session import get_db
 from app.modules.user.schema import UserCreate, UserResponse, UserUpdate, Token
 from app.modules.user.service import UserService
-from app.core.auth import create_access_token, create_refresh_token
+from app.modules.user.model import User
+from app.core.auth import create_access_token, create_refresh_token, get_current_active_user
 import structlog
 
 logger = structlog.get_logger()
@@ -68,8 +69,8 @@ async def login_user(
 
 
 @router.get("/me", response_model=UserResponse)
-async def get_current_user(
-    current_user: UserResponse = Depends(get_current_user),
+async def get_current_user_info(
+    current_user: User = Depends(get_current_active_user),
     db: AsyncSession = Depends(get_db)
 ):
     """Get current user information."""
@@ -79,7 +80,7 @@ async def get_current_user(
 @router.put("/me", response_model=UserResponse)
 async def update_current_user(
     user_data: UserUpdate,
-    current_user: UserResponse = Depends(get_current_user),
+    current_user: User = Depends(get_current_active_user),
     db: AsyncSession = Depends(get_db)
 ):
     """Update current user information."""

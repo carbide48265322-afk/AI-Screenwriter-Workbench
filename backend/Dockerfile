@@ -1,9 +1,10 @@
-FROM python:3.11-alpine
+FROM registry.docker.io/library/python:3.11-alpine
 
 WORKDIR /app
 
-# Install system dependencies
-RUN apk add --no-cache gcc musl-dev postgresql-dev jpeg-dev zlib-dev
+# Install system dependencies with mirrors
+RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories && \
+    apk add --no-cache gcc musl-dev postgresql-dev jpeg-dev zlib-dev
 
 # Copy requirements and install Python dependencies
 COPY requirements.txt .
