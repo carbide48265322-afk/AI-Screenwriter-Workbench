@@ -29,6 +29,8 @@ const CanvasFlow = () => {
   const {
     nodes: storeNodes,
     edges: storeEdges,
+    setNodes: setStoreNodes,
+    setEdges: setStoreEdges,
     setViewport,
   } = useCanvasStore()
   
@@ -45,27 +47,52 @@ const CanvasFlow = () => {
   const handleNodesChange = useCallback(
     (changes: NodeChange<RFNode>[]) => {
       onNodesChange(changes)
+      setStoreNodes(nodes => {
+        let updatedNodes = [...nodes]
+        for (const change of changes) {
+          if (change.type === 'position') {
+            const idx = updatedNodes.findIndex(n => n.id === change.id)
+            if (idx !== -1 && change.position) {
+              updatedNodes[idx] = { ...updatedNodes[idx], position: change.position }
+            }
+          }
+        }
+        return updatedNodes
+      })
       if (changes.some((c) => c.type === 'position' && !c.dragging)) {
         debouncedSave()
       }
     },
-    [onNodesChange, debouncedSave]
+    [onNodesChange, setStoreNodes, debouncedSave]
   )
   
   const handleEdgesChange = useCallback(
     (changes: EdgeChange<RFEdge>[]) => {
       onEdgesChange(changes)
+      setStoreEdges(edges => {
+        let updatedEdges = [...edges]
+        for (const change of changes) {
+          if (change.type === 'remove') {
+            updatedEdges = updatedEdges.filter(e => e.id !== change.id)
+          }
+        }
+        return updatedEdges
+      })
       debouncedSave()
     },
-    [onEdgesChange, debouncedSave]
+    [onEdgesChange, setStoreEdges, debouncedSave]
   )
   
   const onConnect = useCallback(
     (params: RFConnection) => {
-      setEdges(addEdge(params, edges))
+      setEdges((prevEdges) => {
+        const newEdges = addEdge(params, prevEdges)
+        setStoreEdges(newEdges)
+        return newEdges
+      })
       debouncedSave()
     },
-    [setEdges, edges, debouncedSave]
+    [setEdges, setStoreEdges, debouncedSave]
   )
   
   useOnViewportChange({

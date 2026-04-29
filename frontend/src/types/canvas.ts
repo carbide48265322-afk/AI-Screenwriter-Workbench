@@ -30,7 +30,7 @@ export interface RFNodeData {
   [key: string]: unknown
 }
 
-export type RFNode = Node<RFNodeData, NodeType>
+export type RFNode = Node<RFNodeData, NodeType | 'default'>
 export type RFEdge = Edge
 
 export interface CanvasData {
