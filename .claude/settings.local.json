@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(docker compose exec:*)",
+      "Bash(uv run:*)",
+      "Bash(PYTHONPATH=/Users/fangyan/Desktop/AI-Screenwriter-Workbench/backend uv run:*)",
+      "Bash(DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/screenwriter REDIS_URL=redis://localhost:6380/0 SECRET_KEY=dev-secret-key AI_PROVIDER=mock ENVIRONMENT=development DEBUG=true PYTHONPATH=/Users/fangyan/Desktop/AI-Screenwriter-Workbench/backend uv run:*)",
+      "Bash(pnpm install:*)",
+      "Bash(pnpm dev:*)",
+      "Bash(git add:*)",
+      "Bash(DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/test REDIS_URL=redis://localhost:6379/0 SECRET_KEY=test-key uv run --with fastapi --with sqlalchemy --with 'pydantic[email]' --with 'python-jose[cryptography]' --with passlib --with structlog --with pydantic-settings --with asyncpg python -c \"from app.modules.user.model import User; from app.modules.user.service import UserService; from app.modules.user.router import router; from app.modules.user.schema import *; print\\('✅ 用户模块导入成功'\\)\")",
+      "Bash(DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/test REDIS_URL=redis://localhost:6379/0 SECRET_KEY=test-key uv run --with fastapi --with sqlalchemy --with 'pydantic[email]' --with 'python-jose[cryptography]' --with passlib --with structlog --with pydantic-settings --with asyncpg --with python-multipart python -c \"from app.modules.user.model import User; from app.modules.user.service import UserService; from app.modules.user.router import router; from app.modules.user.schema import *; print\\('✅ 用户模块导入成功'\\)\")",
+      "Bash(DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/test REDIS_URL=redis://localhost:6379/0 SECRET_KEY=test-key uv run:*)",
+      "Bash(REDIS_URL=redis://localhost:6379/0 SECRET_KEY=test-key DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/screenwriter uv run:*)",
+      "Bash(docker compose ps:*)",
+      "Bash(DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/screenwriter REDIS_URL=redis://localhost:6380/0 SECRET_KEY=test-key uv run --with fastapi --with uvicorn --with sqlalchemy --with asyncpg --with pydantic --with 'pydantic[email]' --with passlib --with 'python-jose[cryptography]' --with pydantic-settings --with structlog --with bcrypt --with python-multipart uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload)",
+      "Bash(DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/screenwriter REDIS_URL=redis://localhost:6380/0 SECRET_KEY=test-key uv run --with fastapi --with uvicorn --with sqlalchemy --with asyncpg --with pydantic --with 'pydantic[email]' --with passlib --with 'python-jose[cryptography]' --with pydantic-settings --with structlog --with bcrypt --with python-multipart --with greenlet uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload)"
+    ]
+  }
+}

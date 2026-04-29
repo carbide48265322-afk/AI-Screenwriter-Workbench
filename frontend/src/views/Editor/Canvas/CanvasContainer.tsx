@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import {
   ReactFlow,
+  ReactFlowProvider,
   Background,
   Controls,
   MiniMap,
@@ -24,7 +25,7 @@ const edgeTypes = {}
 
 const defaultViewport = { x: 0, y: 0, zoom: 1 }
 
-const CanvasContainer = () => {
+const CanvasFlow = () => {
   const {
     nodes: storeNodes,
     edges: storeEdges,
@@ -75,31 +76,39 @@ const CanvasContainer = () => {
   })
   
   return (
+    <ReactFlow<RFNode, RFEdge>
+      nodes={nodes}
+      edges={edges}
+      onNodesChange={handleNodesChange}
+      onEdgesChange={handleEdgesChange}
+      onConnect={onConnect}
+      nodeTypes={nodeTypes}
+      edgeTypes={edgeTypes}
+      defaultViewport={defaultViewport}
+      minZoom={0.1}
+      maxZoom={2}
+      fitView
+      snapToGrid
+      snapGrid={[15, 15]}
+    >
+      <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
+      <Controls />
+      <MiniMap
+        nodeStrokeWidth={3}
+        zoomable
+        pannable
+        className="bg-gray-100"
+      />
+    </ReactFlow>
+  )
+}
+
+const CanvasContainer = () => {
+  return (
     <div className="w-full h-full">
-      <ReactFlow<RFNode, RFEdge>
-        nodes={nodes}
-        edges={edges}
-        onNodesChange={handleNodesChange}
-        onEdgesChange={handleEdgesChange}
-        onConnect={onConnect}
-        nodeTypes={nodeTypes}
-        edgeTypes={edgeTypes}
-        defaultViewport={defaultViewport}
-        minZoom={0.1}
-        maxZoom={2}
-        fitView
-        snapToGrid
-        snapGrid={[15, 15]}
-      >
-        <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
-        <Controls />
-        <MiniMap
-          nodeStrokeWidth={3}
-          zoomable
-          pannable
-          className="bg-gray-100"
-        />
-      </ReactFlow>
+      <ReactFlowProvider>
+        <CanvasFlow />
+      </ReactFlowProvider>
     </div>
   )
 }
