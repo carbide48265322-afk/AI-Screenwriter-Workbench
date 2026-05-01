@@ -1,134 +1,163 @@
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react';
 import {
   ReactFlow,
   ReactFlowProvider,
   Background,
   Controls,
   MiniMap,
-  useNodesState,
-  useEdgesState,
   useOnViewportChange,
+  useViewport,
   type NodeChange,
   type EdgeChange,
   type Connection as RFConnection,
   addEdge,
+  applyNodeChanges,
+  applyEdgeChanges,
   BackgroundVariant,
-} from '@xyflow/react'
-import '@xyflow/react/dist/style.css'
-import { useCanvasStore } from '../../../store/canvasStore'
-import { debounce } from '../../../lib/utils'
-import type { RFNode, RFEdge } from '../../../types/canvas'
+} from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
+import { useCanvasStore } from '../../../store/canvasStore';
+import { debounce } from '../../../lib/utils';
+import CustomNode from './CustomNode';
+import { ContextMenu } from './ContextMenu';
 
-const nodeTypes = {}
+const nodeTypes = {
+  outline: CustomNode,
+  act: CustomNode,
+  episode: CustomNode,
+  script: CustomNode,
+  shot: CustomNode,
+  character: CustomNode,
+  scene: CustomNode,
+};
 
-const edgeTypes = {}
-
-const defaultViewport = { x: 0, y: 0, zoom: 1 }
+const defaultViewport = { x: 0, y: 0, zoom: 0.5 };
 
 const CanvasFlow = () => {
+  const reactFlowWrapper = useRef<HTMLDivElement>(null);
+  const viewport = useViewport();
   const {
     nodes: storeNodes,
     edges: storeEdges,
     setNodes: setStoreNodes,
     setEdges: setStoreEdges,
+    setSelectedNodeId,
     setViewport,
-  } = useCanvasStore()
+    showContextMenu,
+  } = useCanvasStore();
   
-  const [nodes, , onNodesChange] = useNodesState<RFNode>(storeNodes)
-  const [edges, setEdges, onEdgesChange] = useEdgesState<RFEdge>(storeEdges)
+  const zoomPercent = Math.round(viewport.zoom * 100);
   
   const debouncedSave = useCallback(
     debounce(() => {
-      console.log('Auto-saving canvas state...')
+      console.log('Auto-saving canvas state...');
     }, 500),
     []
-  )
+  );
   
   const handleNodesChange = useCallback(
-    (changes: NodeChange<RFNode>[]) => {
-      onNodesChange(changes)
-      setStoreNodes(nodes => {
-        let updatedNodes = [...nodes]
-        for (const change of changes) {
-          if (change.type === 'position') {
-            const idx = updatedNodes.findIndex(n => n.id === change.id)
-            if (idx !== -1 && change.position) {
-              updatedNodes[idx] = { ...updatedNodes[idx], position: change.position }
-            }
-          }
-        }
-        return updatedNodes
-      })
+    (changes: NodeChange[]) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      setStoreNodes((prevNodes) => applyNodeChanges(changes, prevNodes as any) as any);
       if (changes.some((c) => c.type === 'position' && !c.dragging)) {
-        debouncedSave()
+        debouncedSave();
       }
     },
-    [onNodesChange, setStoreNodes, debouncedSave]
-  )
+    [setStoreNodes, debouncedSave]
+  );
   
   const handleEdgesChange = useCallback(
-    (changes: EdgeChange<RFEdge>[]) => {
-      onEdgesChange(changes)
-      setStoreEdges(edges => {
-        let updatedEdges = [...edges]
-        for (const change of changes) {
-          if (change.type === 'remove') {
-            updatedEdges = updatedEdges.filter(e => e.id !== change.id)
-          }
-        }
-        return updatedEdges
-      })
-      debouncedSave()
+    (changes: EdgeChange[]) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      setStoreEdges((prevEdges) => applyEdgeChanges(changes, prevEdges as any) as any);
+      debouncedSave();
     },
-    [onEdgesChange, setStoreEdges, debouncedSave]
-  )
+    [setStoreEdges, debouncedSave]
+  );
   
   const onConnect = useCallback(
     (params: RFConnection) => {
-      setEdges((prevEdges) => {
-        const newEdges = addEdge(params, prevEdges)
-        setStoreEdges(newEdges)
-        return newEdges
-      })
-      debouncedSave()
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      setStoreEdges((prevEdges) => addEdge(params, prevEdges as any) as any);
+      debouncedSave();
     },
-    [setEdges, setStoreEdges, debouncedSave]
-  )
+    [setStoreEdges, debouncedSave]
+  );
+  
+  const onNodeClick = useCallback(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (_event: React.MouseEvent, node: any) => {
+      setSelectedNodeId(node.id);
+    },
+    [setSelectedNodeId]
+  );
+  
+  const onPaneClick = useCallback(() => {
+    setSelectedNodeId(null);
+  }, [setSelectedNodeId]);
+  
+  const onNodeContextMenu = useCallback(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (event: React.MouseEvent, node: any) => {
+      event.preventDefault();
+      showContextMenu(node.id, event.clientX, event.clientY);
+    },
+    [showContextMenu]
+  );
+
+  const onPaneContextMenu = useCallback(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (event: any) => {
+      event.preventDefault();
+      showContextMenu(null, event.clientX, event.clientY);
+    },
+    [showContextMenu]
+  );
   
   useOnViewportChange({
     onEnd: (viewport) => {
-      setViewport(viewport)
-      debouncedSave()
+      setViewport(viewport);
+      debouncedSave();
     },
-  })
-  
+  });
+
   return (
-    <ReactFlow<RFNode, RFEdge>
-      nodes={nodes}
-      edges={edges}
-      onNodesChange={handleNodesChange}
-      onEdgesChange={handleEdgesChange}
-      onConnect={onConnect}
-      nodeTypes={nodeTypes}
-      edgeTypes={edgeTypes}
-      defaultViewport={defaultViewport}
-      minZoom={0.1}
-      maxZoom={2}
-      fitView
-      snapToGrid
-      snapGrid={[15, 15]}
-    >
-      <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
-      <Controls />
-      <MiniMap
-        nodeStrokeWidth={3}
-        zoomable
-        pannable
-        className="bg-gray-100"
-      />
-    </ReactFlow>
-  )
-}
+    <div ref={reactFlowWrapper} className="w-full h-full relative">
+      <ReactFlow
+        nodes={storeNodes}
+        edges={storeEdges}
+        onNodesChange={handleNodesChange}
+        onEdgesChange={handleEdgesChange}
+        onConnect={onConnect}
+        onNodeClick={onNodeClick}
+        onPaneClick={onPaneClick}
+        onNodeContextMenu={onNodeContextMenu}
+        onPaneContextMenu={onPaneContextMenu}
+        nodeTypes={nodeTypes}
+        defaultViewport={defaultViewport}
+        minZoom={0.1}
+        maxZoom={2}
+        fitView
+        snapToGrid
+        snapGrid={[15, 15]}
+      >
+        <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
+        <Controls>
+          <div className="text-white text-xs text-center mt-1">
+            {zoomPercent}%
+          </div>
+        </Controls>
+        <MiniMap
+          nodeStrokeWidth={3}
+          zoomable
+          pannable
+          className="bg-gray-100"
+        />
+        <ContextMenu />
+      </ReactFlow>
+    </div>
+  );
+};
 
 const CanvasContainer = () => {
   return (
@@ -137,7 +166,7 @@ const CanvasContainer = () => {
         <CanvasFlow />
       </ReactFlowProvider>
     </div>
-  )
-}
+  );
+};
 
-export default CanvasContainer
+export default CanvasContainer;

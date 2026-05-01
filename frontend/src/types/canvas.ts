@@ -1,5 +1,4 @@
 import type { Node, Edge } from '@xyflow/react'
-import type { Node as AppNode, NodeType } from './node'
 
 export interface Viewport {
   x: number
@@ -25,13 +24,10 @@ export interface CanvasState {
   connections: Connection[]
 }
 
-export interface RFNodeData {
-  appNode: AppNode
-  [key: string]: unknown
-}
-
-export type RFNode = Node<RFNodeData, NodeType | 'default'>
-export type RFEdge = Edge
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type RFNode = Node<any>
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type RFEdge = Edge<any>
 
 export interface CanvasData {
   nodes: RFNode[]

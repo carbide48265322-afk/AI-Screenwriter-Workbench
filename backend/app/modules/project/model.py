@@ -205,9 +205,96 @@ class NodeResource(Base):
 
     # Constraints
     __table_args__ = (
-        # Ensure unique node-resource pairs
         UniqueConstraint('node_id', 'resource_id', name='unique_node_resource'),
     )
 
     def __repr__(self):
         return f"<NodeResource(node_id={self.node_id}, resource_id={self.resource_id}, type={self.resource_type})>"
+
+
+class TaskType(str, Enum):
+    """AI task type enumeration."""
+    GENERATE_CHILDREN = "generate_children"
+    POLISH = "polish"
+    TRANSLATE_PROMPT = "translate_prompt"
+
+
+class TaskStatus(str, Enum):
+    """AI task status enumeration."""
+    PENDING = "pending"
+    RUNNING = "running"
+    SUCCESS = "success"
+    FAILED = "failed"
+
+
+class AiTaskLog(Base):
+    """AI task log for tracking async generation tasks."""
+
+    __tablename__ = "ai_task_logs"
+
+    id = Column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        index=True
+    )
+    project_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("projects.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+    node_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("nodes.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True
+    )
+    task_type = Column(
+        SQLEnum(TaskType, name="task_type"),
+        nullable=False
+    )
+    task_status = Column(
+        SQLEnum(TaskStatus, name="task_status"),
+        default=TaskStatus.PENDING,
+        nullable=False,
+        index=True
+    )
+    celery_task_id = Column(
+        String(255),
+        nullable=True,
+        index=True
+    )
+    input_summary = Column(
+        Text,
+        nullable=True
+    )
+    error_message = Column(
+        Text,
+        nullable=True
+    )
+    duration_ms = Column(
+        Integer,
+        nullable=True
+    )
+    request_id = Column(
+        String(50),
+        nullable=True,
+        index=True
+    )
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False
+    )
+    finished_at = Column(
+        DateTime(timezone=True),
+        nullable=True
+    )
+
+    # Relationships
+    project = relationship("Project")
+    node = relationship("Node")
+
+    def __repr__(self):
+        return f"<AiTaskLog(id={self.id}, type={self.task_type}, status={self.task_status})>"

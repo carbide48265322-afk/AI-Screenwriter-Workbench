@@ -242,3 +242,244 @@ async def delete_node(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Node deletion failed"
         )
+
+
+# Dashboard endpoint
+@router.get("/{project_id}/dashboard")
+async def get_project_dashboard(
+    project_id: UUID,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Get project dashboard with aggregated data."""
+    try:
+        project_service = ProjectService(db)
+        dashboard = await project_service.get_project_dashboard(project_id, current_user.id)
+        if not dashboard:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Project not found"
+            )
+        return dashboard
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("dashboard_retrieve_failed", error=str(e), project_id=str(project_id))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to retrieve dashboard"
+        )
+
+
+# Canvas endpoints
+@router.get("/{project_id}/canvas")
+async def get_canvas_state(
+    project_id: UUID,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Get canvas state for a project."""
+    try:
+        project_service = ProjectService(db)
+        canvas_state = await project_service.get_canvas_state(project_id, current_user.id)
+        if canvas_state is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Project not found"
+            )
+        return canvas_state
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("canvas_state_retrieve_failed", error=str(e), project_id=str(project_id))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to retrieve canvas state"
+        )
+
+
+@router.put("/{project_id}/canvas")
+async def update_canvas_state(
+    project_id: UUID,
+    canvas_data: CanvasUpdate,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Update canvas state for a project."""
+    try:
+        project_service = ProjectService(db)
+        updated = await project_service.update_canvas_state(
+            project_id, canvas_data.canvas_state, current_user.id
+        )
+        if not updated:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Project not found"
+            )
+        logger.info("canvas_state_updated", project_id=str(project_id), user_id=str(current_user.id))
+        return {"status": "success", "message": "Canvas state updated"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("canvas_state_update_failed", error=str(e), project_id=str(project_id))
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Canvas state update failed"
+        )
+
+
+# Single node endpoint
+@router.get("/nodes/{node_id}", response_model=NodeResponse)
+async def get_single_node(
+    node_id: UUID,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Get a single node by ID."""
+    try:
+        project_service = ProjectService(db)
+        node = await project_service.get_node_by_id(node_id, current_user.id)
+        if not node:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Node not found"
+            )
+        return node
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("node_retrieve_failed", error=str(e), node_id=str(node_id))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to retrieve node"
+        )
+
+
+# Node move endpoints
+@router.patch("/nodes/{node_id}/move")
+async def move_node(
+    node_id: UUID,
+    new_parent_id: Optional[UUID] = None,
+    new_sort_order: Optional[int] = None,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Move a node to a new parent or change sort order."""
+    try:
+        project_service = ProjectService(db)
+        moved = await project_service.move_node(node_id, new_parent_id, new_sort_order, current_user.id)
+        if not moved:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Node not found"
+            )
+        logger.info("node_moved", node_id=str(node_id), user_id=str(current_user.id))
+        return {"status": "success", "message": "Node moved"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("node_move_failed", error=str(e), node_id=str(node_id))
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Node move failed"
+        )
+
+
+@router.patch("/nodes/batch-move")
+async def batch_move_nodes(
+    moves: List[dict],
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Batch move multiple nodes."""
+    try:
+        project_service = ProjectService(db)
+        moved_count = await project_service.batch_move_nodes(moves, current_user.id)
+        logger.info("nodes_batch_moved", count=moved_count, user_id=str(current_user.id))
+        return {"status": "success", "moved_count": moved_count}
+    except Exception as e:
+        logger.error("batch_move_failed", error=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Batch move failed"
+        )
+
+
+# Resource association endpoints
+@router.post("/nodes/{node_id}/resources", status_code=status.HTTP_201_CREATED)
+async def associate_resource(
+    node_id: UUID,
+    resource_id: UUID,
+    resource_type: str,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Associate a resource (character/scene) with a node."""
+    try:
+        project_service = ProjectService(db)
+        association = await project_service.associate_resource(
+            node_id, resource_id, resource_type, current_user.id
+        )
+        if not association:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Node or resource not found"
+            )
+        logger.info("resource_associated", node_id=str(node_id), resource_id=str(resource_id))
+        return {"status": "success", "message": "Resource associated"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("resource_association_failed", error=str(e), node_id=str(node_id))
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Resource association failed"
+        )
+
+
+@router.get("/nodes/{node_id}/resources", response_model=List[ResourceResponse])
+async def get_node_resources(
+    node_id: UUID,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Get all resources associated with a node."""
+    try:
+        project_service = ProjectService(db)
+        resources = await project_service.get_node_resources(node_id, current_user.id)
+        return resources
+    except Exception as e:
+        logger.error("resources_retrieve_failed", error=str(e), node_id=str(node_id))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to retrieve resources"
+        )
+
+
+@router.delete("/nodes/{node_id}/resources/{resource_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def disassociate_resource(
+    node_id: UUID,
+    resource_id: UUID,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Remove a resource association from a node."""
+    try:
+        project_service = ProjectService(db)
+        disassociated = await project_service.disassociate_resource(
+            node_id, resource_id, current_user.id
+        )
+        if not disassociated:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Association not found"
+            )
+        logger.info("resource_disassociated", node_id=str(node_id), resource_id=str(resource_id))
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("resource_disassociation_failed", error=str(e), node_id=str(node_id))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Resource disassociation failed"
+        )

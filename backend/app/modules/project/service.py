@@ -1,11 +1,14 @@
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update, delete
+from sqlalchemy import select, update, delete, func
 from sqlalchemy.orm import selectinload
 from uuid import UUID
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 
-from app.modules.project.model import Project, Node, NodeResource
-from app.modules.project.schema import ProjectCreate, ProjectUpdate, NodeCreate, NodeUpdate, NodeTree
+from app.modules.project.model import Project, Node, NodeResource, NodeType, AiTaskLog, TaskStatus
+from app.modules.project.schema import (
+    ProjectCreate, ProjectUpdate, NodeCreate, NodeUpdate, NodeTree,
+    CanvasState, ResourceResponse
+)
 from app.modules.user.model import User
 import structlog
 
@@ -190,8 +193,6 @@ class ProjectService:
 
     def _node_to_tree(self, node: Node, node_map: dict) -> NodeTree:
         """Convert Node model to NodeTree schema."""
-        # This is a simplified conversion - in a real implementation,
-        # you'd want to properly convert the content based on node type
         return NodeTree(
             id=node.id,
             project_id=node.project_id,
@@ -208,3 +209,222 @@ class ProjectService:
             children=[self._node_to_tree(child, node_map) for child in node.children],
             resources=[resource.resource_id for resource in node.resources]
         )
+
+    async def get_project_dashboard(self, project_id: UUID, user_id: UUID) -> Optional[Dict[str, Any]]:
+        """Get project dashboard with aggregated data."""
+        project = await self.get_project(project_id, user_id)
+        if not project:
+            return None
+
+        result = await self.db.execute(
+            select(Node)
+            .where(Node.project_id == project_id)
+            .options(selectinload(Node.children))
+        )
+        nodes = result.scalars().all()
+
+        characters = [n for n in nodes if n.type == NodeType.CHARACTER]
+        scenes = [n for n in nodes if n.type == NodeType.SCENE]
+        story_nodes = [n for n in nodes if n.type not in [NodeType.CHARACTER, NodeType.SCENE]]
+
+        task_result = await self.db.execute(
+            select(AiTaskLog)
+            .where(AiTaskLog.project_id == project_id)
+            .order_by(AiTaskLog.created_at.desc())
+            .limit(10)
+        )
+        recent_tasks = task_result.scalars().all()
+
+        running_tasks = sum(1 for t in recent_tasks if t.task_status == TaskStatus.RUNNING)
+        pending_tasks = sum(1 for t in recent_tasks if t.task_status == TaskStatus.PENDING)
+
+        return {
+            "project": {
+                "id": str(project.id),
+                "title": project.title,
+                "status": project.status,
+                "created_at": project.created_at.isoformat(),
+                "updated_at": project.updated_at.isoformat()
+            },
+            "user": {
+                "id": str(user_id)
+            },
+            "canvas_state": project.canvas_state,
+            "node_tree": [self._node_to_tree(n, {n.id: n for n in nodes}) for n in story_nodes if n.parent_id is None],
+            "resource_pool": {
+                "characters": [
+                    {"id": str(n.id), "title": n.title, "content": n.content}
+                    for n in characters
+                ],
+                "scenes": [
+                    {"id": str(n.id), "title": n.title, "content": n.content}
+                    for n in scenes
+                ]
+            },
+            "ai_tasks": {
+                "running": running_tasks,
+                "pending": pending_tasks
+            },
+            "stats": {
+                "total_nodes": len(nodes),
+                "story_nodes": len(story_nodes),
+                "characters": len(characters),
+                "scenes": len(scenes)
+            }
+        }
+
+    async def get_canvas_state(self, project_id: UUID, user_id: UUID) -> Optional[Dict[str, Any]]:
+        """Get canvas state for a project."""
+        project = await self.get_project(project_id, user_id)
+        if not project:
+            return None
+        return project.canvas_state
+
+    async def update_canvas_state(self, project_id: UUID, canvas_state: CanvasState, user_id: UUID) -> bool:
+        """Update canvas state for a project."""
+        project = await self.get_project(project_id, user_id)
+        if not project:
+            return False
+
+        project.canvas_state = canvas_state.model_dump()
+        self.db.add(project)
+        await self.db.commit()
+        return True
+
+    async def get_node_by_id(self, node_id: UUID, user_id: UUID) -> Optional[Node]:
+        """Get a single node by ID, verifying user access."""
+        result = await self.db.execute(
+            select(Node)
+            .where(Node.id == node_id)
+            .options(selectinload(Node.project))
+        )
+        node = result.scalar_one_or_none()
+
+        if not node:
+            return None
+
+        if node.project.owner_id != user_id:
+            return None
+
+        return node
+
+    async def move_node(
+        self,
+        node_id: UUID,
+        new_parent_id: Optional[UUID],
+        new_sort_order: Optional[int],
+        user_id: UUID
+    ) -> bool:
+        """Move a node to a new parent or change sort order."""
+        node = await self.get_node_by_id(node_id, user_id)
+        if not node:
+            return False
+
+        if new_parent_id is not None:
+            new_parent = await self.get_node_by_id(new_parent_id, user_id)
+            if not new_parent:
+                return False
+            if new_parent.project_id != node.project_id:
+                return False
+            node.parent_id = new_parent_id
+
+        if new_sort_order is not None:
+            node.sort_order = new_sort_order
+
+        self.db.add(node)
+        await self.db.commit()
+        return True
+
+    async def batch_move_nodes(self, moves: List[dict], user_id: UUID) -> int:
+        """Batch move multiple nodes."""
+        moved_count = 0
+        for move in moves:
+            node_id = UUID(move.get("node_id"))
+            new_parent_id = move.get("new_parent_id")
+            new_sort_order = move.get("new_sort_order")
+
+            if new_parent_id:
+                new_parent_id = UUID(new_parent_id)
+
+            moved = await self.move_node(node_id, new_parent_id, new_sort_order, user_id)
+            if moved:
+                moved_count += 1
+
+        return moved_count
+
+    async def associate_resource(
+        self,
+        node_id: UUID,
+        resource_id: UUID,
+        resource_type: str,
+        user_id: UUID
+    ) -> Optional[NodeResource]:
+        """Associate a resource with a node."""
+        node = await self.get_node_by_id(node_id, user_id)
+        if not node:
+            return None
+
+        resource = await self.get_node_by_id(resource_id, user_id)
+        if not resource:
+            return None
+
+        if resource.type not in [NodeType.CHARACTER, NodeType.SCENE]:
+            return None
+
+        existing = await self.db.execute(
+            select(NodeResource).where(
+                NodeResource.node_id == node_id,
+                NodeResource.resource_id == resource_id
+            )
+        )
+        if existing.scalar_one_or_none():
+            return None
+
+        association = NodeResource(
+            node_id=node_id,
+            resource_id=resource_id,
+            resource_type=resource_type
+        )
+        self.db.add(association)
+        await self.db.commit()
+        await self.db.refresh(association)
+        return association
+
+    async def get_node_resources(self, node_id: UUID, user_id: UUID) -> List[ResourceResponse]:
+        """Get all resources associated with a node."""
+        node = await self.get_node_by_id(node_id, user_id)
+        if not node:
+            return []
+
+        result = await self.db.execute(
+            select(NodeResource)
+            .where(NodeResource.node_id == node_id)
+            .options(selectinload(NodeResource.resource))
+        )
+        associations = result.scalars().all()
+
+        resources = []
+        for assoc in associations:
+            if assoc.resource:
+                resources.append(ResourceResponse(
+                    id=assoc.resource.id,
+                    type=assoc.resource_type,
+                    content=assoc.resource.content,
+                    created_at=assoc.created_at
+                ))
+        return resources
+
+    async def disassociate_resource(self, node_id: UUID, resource_id: UUID, user_id: UUID) -> bool:
+        """Remove a resource association from a node."""
+        node = await self.get_node_by_id(node_id, user_id)
+        if not node:
+            return False
+
+        result = await self.db.execute(
+            delete(NodeResource).where(
+                NodeResource.node_id == node_id,
+                NodeResource.resource_id == resource_id
+            )
+        )
+        await self.db.commit()
+        return result.rowcount > 0

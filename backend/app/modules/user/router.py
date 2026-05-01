@@ -1,11 +1,14 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Form
+from fastapi import APIRouter, Depends, HTTPException, status, Form, Body
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
 from app.modules.user.schema import UserCreate, UserResponse, UserUpdate, Token
 from app.modules.user.service import UserService
 from app.modules.user.model import User
-from app.core.auth import create_access_token, create_refresh_token, get_current_active_user
+from app.core.auth import (
+    create_access_token, create_refresh_token, get_current_active_user,
+    decode_token
+)
 import structlog
 
 logger = structlog.get_logger()
@@ -93,4 +96,52 @@ async def update_current_user(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="User update failed"
+        )
+
+
+@router.post("/refresh", response_model=Token)
+async def refresh_token(
+    refresh_token: str = Body(..., embed=True),
+    db: AsyncSession = Depends(get_db)
+):
+    """Refresh access token using refresh token."""
+    try:
+        token_data = decode_token(refresh_token)
+        
+        if token_data.exp and hasattr(token_data, 'exp'):
+            from datetime import datetime
+            if datetime.utcnow() > token_data.exp:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Refresh token has expired",
+                    headers={"WWW-Authenticate": "Bearer"},
+                )
+        
+        user_service = UserService(db)
+        user = await user_service.get_user_by_id(token_data.user_id)
+        
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="User not found",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        
+        new_access_token = create_access_token(user.id)
+        new_refresh_token = create_refresh_token(user.id)
+        
+        logger.info("token_refreshed", user_id=str(user.id))
+        return {
+            "access_token": new_access_token,
+            "refresh_token": new_refresh_token,
+            "token_type": "bearer"
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("token_refresh_failed", error=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid refresh token",
+            headers={"WWW-Authenticate": "Bearer"},
         )
