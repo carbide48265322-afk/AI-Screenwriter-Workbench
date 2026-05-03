@@ -1,0 +1,45 @@
+# Prompt Template: Script to Shot Generation
+# 功能：根据剧本节点生成分镜节点
+
+{% macro render_content(node) -%}
+{% if node.content.text %}{{ node.content.text }}
+{% elif node.content.dialogues %}
+{% for d in node.content.dialogues %}
+{{ d.speaker }}：{{ d.text }}
+{% endfor %}
+{% endif %}
+{%- endmacro %}
+
+【当前剧本】
+{{ render_content(current_node) }}
+
+{% if referenced_nodes %}
+【参考文本】
+{% for ref_node in referenced_nodes %}
+{{ ref_node.content.text or ref_node.content.summary or '' }}
+{% endfor %}
+{% endif %}
+
+{% if resources.characters %}
+【关联人物】
+{% for char in resources.characters %}
+- {{ char.name }}：{{ char.appearance or char.personality or '' }}
+{% endfor %}
+{% endif %}
+
+{% if resources.scenes %}
+【关联场景】
+{% for scene in resources.scenes %}
+- {{ scene.name }}：{{ scene.description or '' }}
+{% endfor %}
+{% endif %}
+
+请生成分镜脚本，要求：
+1. 将剧本拆分为多个镜头
+2. 每个镜头包含：
+   - 镜头序号
+   - 镜头描述（画面内容）
+   - 摄像机角度/运动
+   - 预估时长
+3. 镜头衔接流畅
+4. 每个镜头附带英文提示词（用于 AI 绘图）

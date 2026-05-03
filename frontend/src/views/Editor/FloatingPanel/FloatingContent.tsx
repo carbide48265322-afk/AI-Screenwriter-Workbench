@@ -33,10 +33,11 @@ export const FloatingContent: React.FC<FloatingContentProps> = ({
     <div
       style={{
         backgroundColor: 'rgba(40, 40, 40, 0.95)',
-        borderRadius: '12px',
-        boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
+        borderRadius: '24px',
+        boxShadow: '0 8px 30px rgba(0, 0, 0, 0.4)',
         backdropFilter: 'blur(10px)',
         overflow: 'hidden',
+        border: '1px solid rgba(255, 255, 255, 0.05)',
       }}
     >
       {renderContent()}

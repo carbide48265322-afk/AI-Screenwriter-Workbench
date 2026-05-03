@@ -3,10 +3,8 @@ import {
   ReactFlow,
   ReactFlowProvider,
   Background,
-  Controls,
   MiniMap,
   useOnViewportChange,
-  useViewport,
   type NodeChange,
   type EdgeChange,
   type Connection as RFConnection,
@@ -20,22 +18,27 @@ import { useCanvasStore } from '../../../store/canvasStore';
 import { debounce } from '../../../lib/utils';
 import CustomNode from './CustomNode';
 import { ContextMenu } from './ContextMenu';
+import { BottomToolbar } from '../Toolbar/BottomToolbar';
+import { useMagnetSnap } from './hooks/useMagnetSnap';
 
 const nodeTypes = {
-  outline: CustomNode,
-  act: CustomNode,
-  episode: CustomNode,
+  text: CustomNode,
+  image: CustomNode,
+  video: CustomNode,
+  video_composite: CustomNode,
+  audio: CustomNode,
   script: CustomNode,
-  shot: CustomNode,
-  character: CustomNode,
-  scene: CustomNode,
 };
 
 const defaultViewport = { x: 0, y: 0, zoom: 0.5 };
 
+const MagnetSnapController = () => {
+  useMagnetSnap();
+  return null;
+};
+
 const CanvasFlow = () => {
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
-  const viewport = useViewport();
   const {
     nodes: storeNodes,
     edges: storeEdges,
@@ -44,9 +47,9 @@ const CanvasFlow = () => {
     setSelectedNodeId,
     setViewport,
     showContextMenu,
+    isSnapEnabled,
+    isMiniMapVisible,
   } = useCanvasStore();
-  
-  const zoomPercent = Math.round(viewport.zoom * 100);
   
   const debouncedSave = useCallback(
     debounce(() => {
@@ -138,22 +141,20 @@ const CanvasFlow = () => {
         minZoom={0.1}
         maxZoom={2}
         fitView
-        snapToGrid
+        snapToGrid={isSnapEnabled}
         snapGrid={[15, 15]}
       >
         <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
-        <Controls>
-          <div className="text-white text-xs text-center mt-1">
-            {zoomPercent}%
-          </div>
-        </Controls>
-        <MiniMap
-          nodeStrokeWidth={3}
-          zoomable
-          pannable
-          className="bg-gray-100"
-        />
+        {isMiniMapVisible && (
+          <MiniMap
+            nodeStrokeWidth={3}
+            zoomable
+            pannable
+            className="bg-gray-100"
+          />
+        )}
         <ContextMenu />
+        <MagnetSnapController />
       </ReactFlow>
     </div>
   );
@@ -164,6 +165,7 @@ const CanvasContainer = () => {
     <div className="w-full h-full">
       <ReactFlowProvider>
         <CanvasFlow />
+        <BottomToolbar />
       </ReactFlowProvider>
     </div>
   );

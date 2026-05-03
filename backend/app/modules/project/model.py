@@ -1,10 +1,9 @@
 from sqlalchemy import Column, String, DateTime, Text, Integer, ForeignKey, func, JSON, Enum as SQLEnum, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import declarative_base, relationship
 import uuid
 from enum import Enum
 
-Base = declarative_base()
+from app.db.base import Base
 
 
 class NodeType(str, Enum):
@@ -76,10 +75,6 @@ class Project(Base):
         onupdate=func.now(),
         nullable=False
     )
-
-    # Relationships
-    owner = relationship("User", back_populates="projects")
-    nodes = relationship("Node", back_populates="project", cascade="all, delete-orphan")
 
     def __repr__(self):
         return f"<Project(id={self.id}, title={self.title}, owner_id={self.owner_id})>"
@@ -153,16 +148,6 @@ class Node(Base):
         nullable=False
     )
 
-    # Relationships
-    project = relationship("Project", back_populates="nodes")
-    parent = relationship("Node", remote_side=[id], back_populates="children")
-    children = relationship("Node", back_populates="parent", cascade="all, delete-orphan")
-    resources = relationship(
-        "NodeResource",
-        back_populates="node",
-        cascade="all, delete-orphan"
-    )
-
     def __repr__(self):
         return f"<Node(id={self.id}, type={self.type}, title={self.title})>"
 
@@ -198,10 +183,6 @@ class NodeResource(Base):
         server_default=func.now(),
         nullable=False
     )
-
-    # Relationships
-    node = relationship("Node", foreign_keys=[node_id], back_populates="resources")
-    resource = relationship("Node", foreign_keys=[resource_id])
 
     # Constraints
     __table_args__ = (
@@ -277,6 +258,10 @@ class AiTaskLog(Base):
         Integer,
         nullable=True
     )
+    result_node_ids = Column(
+        JSON,
+        nullable=True
+    )
     request_id = Column(
         String(50),
         nullable=True,
@@ -291,10 +276,6 @@ class AiTaskLog(Base):
         DateTime(timezone=True),
         nullable=True
     )
-
-    # Relationships
-    project = relationship("Project")
-    node = relationship("Node")
 
     def __repr__(self):
         return f"<AiTaskLog(id={self.id}, type={self.task_type}, status={self.task_status})>"

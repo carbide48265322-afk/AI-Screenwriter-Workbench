@@ -1,0 +1,47 @@
+# Prompt Template: Episode to Script Generation
+# 功能：根据分集节点生成剧本节点
+
+{% macro render_content(node) -%}
+{% if node.content.summary %}{{ node.content.summary }}
+{% elif node.content.key_events %}
+{% for event in node.content.key_events %}
+- {{ event }}
+{% endfor %}
+{% elif node.content.text %}{{ node.content.text }}
+{% endif %}
+{%- endmacro %}
+
+【当前分集】
+标题：{{ current_node.title }}
+集数：第{{ current_node.content.episode_number or '?' }}集
+{% if render_content(current_node) %}
+剧情梗概：{{ render_content(current_node) }}
+{% endif %}
+
+{% if referenced_nodes %}
+【引用内容】
+{% for ref_node in referenced_nodes %}
+【{{ ref_node.title or ref_node.type }}】
+{{ ref_node.content.text or ref_node.content.summary or '无内容' }}
+{% endfor %}
+{% endif %}
+
+{% if resources.characters %}
+【出场人物】
+{% for char in resources.characters %}
+- {{ char.name }}（{{ char.role }}）：{{ char.personality or '未设定性格' }}
+{% endfor %}
+{% endif %}
+
+{% if resources.scenes %}
+【涉及场景】
+{% for scene in resources.scenes %}
+- {{ scene.name }}（{{ scene.type }}）：{{ scene.description or '未设定描述' }}
+{% endfor %}
+{% endif %}
+
+请生成完整的剧本内容，要求：
+1. 包含场景描述（内景/外景、时间）
+2. 包含对白和动作描述
+3. 有人物对话时标注说话人
+4. 符合分集剧情梗概的方向

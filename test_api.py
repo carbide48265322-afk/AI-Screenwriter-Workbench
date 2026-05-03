@@ -1,57 +1,49 @@
 #!/usr/bin/env python3
-"""
-Test FastAPI backend endpoints.
-"""
-
+"""Test API endpoints."""
 import requests
 import json
 
-def test_health_endpoint():
-    """Test the health check endpoint."""
-    try:
-        response = requests.get('http://localhost:8000/api/health')
-        print(f"🔍 Health check status: {response.status_code}")
-        if response.status_code == 200:
-            data = response.json()
-            print(f"✅ Health check response: {data}")
-            return True
-        else:
-            print(f"❌ Health check failed: {response.text}")
-            return False
-    except Exception as e:
-        print(f"❌ Health check error: {e}")
-        return False
+BASE_URL = "http://localhost:8000"
 
-def test_frontend_proxy():
-    """Test frontend proxy to backend."""
-    try:
-        response = requests.get('http://localhost:5173/api/health', timeout=5)
-        print(f"🌐 Frontend proxy status: {response.status_code}")
-        if response.status_code == 200:
-            data = response.json()
-            print(f"✅ Frontend proxy response: {data}")
-            return True
-        else:
-            print(f"❌ Frontend proxy failed: {response.text}")
-            return False
-    except Exception as e:
-        print(f"❌ Frontend proxy error: {e}")
-        return False
+def test_login():
+    print("1. 登录...")
+    resp = requests.post(
+        f"{BASE_URL}/api/v1/users/login",
+        data={"email": "test@example.com", "password": "12345678"}
+    )
+    print(f"登录状态: {resp.status_code}")
+    print(f"响应: {resp.text}")
+    if resp.status_code == 200:
+        data = resp.json()
+        return data.get("access_token")
+    return None
+
+def test_create_project(token):
+    print("\n2. 创建项目...")
+    if not token:
+        print("没有 token")
+        return
+    resp = requests.post(
+        f"{BASE_URL}/api/v1/projects",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"title": "我的第一个剧本", "description": "一个关于编剧的故事"}
+    )
+    print(f"创建项目状态: {resp.status_code}")
+    print(f"响应: {resp.text}")
+
+def test_get_projects(token):
+    print("\n3. 获取项目列表...")
+    if not token:
+        print("没有 token")
+        return
+    resp = requests.get(
+        f"{BASE_URL}/api/v1/projects",
+        headers={"Authorization": f"Bearer {token}"}
+    )
+    print(f"获取项目状态: {resp.status_code}")
+    print(f"响应: {resp.text}")
 
 if __name__ == "__main__":
-    print("🧪 Testing FastAPI backend...")
-
-    # Test direct backend access
-    backend_ok = test_health_endpoint()
-
-    # Test frontend proxy (if frontend is running)
-    proxy_ok = test_frontend_proxy()
-
-    if backend_ok and proxy_ok:
-        print("✅ All API tests passed!")
-    elif backend_ok:
-        print("⚠️  Backend OK, but frontend proxy failed (frontend may not be running)")
-    else:
-        print("❌ API tests failed")
-
-    exit(0 if backend_ok else 1)
+    token = test_login()
+    test_create_project(token)
+    test_get_projects(token)

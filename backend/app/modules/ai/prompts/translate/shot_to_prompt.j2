@@ -1,0 +1,34 @@
+# Prompt Template: Shot to English Prompt Translation
+# 功能：将分镜描述翻译为英文提示词
+
+【分镜描述】
+{% if current_node.content.shots %}
+{% for shot in current_node.content.shots %}
+{% if shot.description %}
+{{ loop.index }}. {{ shot.description }}
+{% endif %}
+{% endfor %}
+{% else %}
+1. {{ current_node.content.description }}
+{% endif %}
+
+{% if resources.characters %}
+【人物特征】
+{% for char in resources.characters %}
+- {{ char.name }}: {{ char.appearance or char.personality or '未设定' }}
+{% endfor %}
+{% endif %}
+
+{% if resources.scenes %}
+【场景环境】
+{% for scene in resources.scenes %}
+- {{ scene.name }}: {{ scene.description or '未设定' }}
+{% endfor %}
+{% endif %}
+
+请为每个分镜生成英文提示词，要求：
+1. 使用适合 AI 绘图工具（如 Midjourney、DALL-E）的英文描述
+2. 包含主体、背景、氛围，光线等元素
+3. 添加合适的艺术风格关键词（如 "cinematic", "dramatic lighting"）
+4. 每个提示词控制在 100-200 字符
+5. 直接输出提示词列表，无需解释

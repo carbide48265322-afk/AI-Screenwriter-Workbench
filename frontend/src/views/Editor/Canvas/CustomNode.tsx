@@ -3,22 +3,20 @@ import type { NodeProps } from '@xyflow/react'
 import type { Node } from '../../../types/node'
 import { useCanvasStore } from '../../../store/canvasStore'
 import NodeChatPanel from './NodeChatPanel'
-import OutlineNode from './nodes/OutlineNode'
-import ActNode from './nodes/ActNode'
-import EpisodeNode from './nodes/EpisodeNode'
+import TextNode from './nodes/TextNode'
+import ImageNode from './nodes/ImageNode'
+import VideoNode from './nodes/VideoNode'
+import VideoCompositeNode from './nodes/VideoCompositeNode'
+import AudioNode from './nodes/AudioNode'
 import ScriptNode from './nodes/ScriptNode'
-import ShotNode from './nodes/ShotNode'
-import CharacterNode from './nodes/CharacterNode'
-import SceneNode from './nodes/SceneNode'
 
 const nodeComponents = {
-  outline: OutlineNode,
-  act: ActNode,
-  episode: EpisodeNode,
+  text: TextNode,
+  image: ImageNode,
+  video: VideoNode,
+  video_composite: VideoCompositeNode,
+  audio: AudioNode,
   script: ScriptNode,
-  shot: ShotNode,
-  character: CharacterNode,
-  scene: SceneNode,
 } as const
 
 const CustomNode = memo((props: NodeProps) => {

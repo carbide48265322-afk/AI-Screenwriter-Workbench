@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from uuid import UUID
 
@@ -18,6 +18,8 @@ logger = structlog.get_logger()
 
 # Security
 security = HTTPBearer()
+
+# Password hashing
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
@@ -27,55 +29,56 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
 
 def get_password_hash(password: str) -> str:
-    """Generate password hash."""
+    """Hash a password."""
     return pwd_context.hash(password)
 
 
 def create_access_token(user_id: UUID) -> str:
-    """Create JWT access token."""
-    expires_delta = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    expire = datetime.utcnow() + expires_delta
-
+    """Create an access token."""
+    expire = datetime.now(timezone.utc) + timedelta(
+        minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
+    )
     to_encode = {
         "sub": str(user_id),
         "exp": expire,
-        "type": "access"
+        "type": "access",
     }
-
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
     return encoded_jwt
 
 
 def create_refresh_token(user_id: UUID) -> str:
-    """Create JWT refresh token."""
-    expires_delta = timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
-    expire = datetime.utcnow() + expires_delta
-
+    """Create a refresh token."""
+    expire = datetime.now(timezone.utc) + timedelta(
+        days=settings.REFRESH_TOKEN_EXPIRE_DAYS
+    )
     to_encode = {
         "sub": str(user_id),
         "exp": expire,
-        "type": "refresh"
+        "type": "refresh",
     }
-
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
     return encoded_jwt
 
 
 def decode_token(token: str) -> TokenData:
-    """Decode and validate JWT token."""
+    """Decode a JWT token."""
     try:
         payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-        user_id: str = payload.get("sub")
-        exp: datetime = payload.get("exp")
-
-        if user_id is None:
+        user_id_str: Optional[str] = payload.get("sub")
+        if user_id_str is None:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid token: missing user ID",
+                detail="Could not validate credentials",
                 headers={"WWW-Authenticate": "Bearer"},
             )
-
-        return TokenData(user_id=UUID(user_id), exp=exp)
+        user_id = UUID(user_id_str)
+        exp = payload.get("exp")
+        token_data = TokenData(
+            user_id=user_id,
+            exp=exp,
+        )
+        return token_data
     except JWTError as e:
         logger.error("token_decode_error", error=str(e))
         raise HTTPException(
@@ -94,12 +97,16 @@ async def get_current_user(
     token_data = decode_token(token)
 
     # Check if token is expired
-    if token_data.exp and datetime.utcnow() > token_data.exp:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token has expired",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+    if token_data.exp is not None:
+        # Convert Unix timestamp to datetime
+        token_exp = datetime.fromtimestamp(token_data.exp, tz=timezone.utc)
+        
+        if datetime.now(timezone.utc) > token_exp:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Token has expired",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
 
     # Get user from database
     from app.modules.user.service import UserService
@@ -109,14 +116,13 @@ async def get_current_user(
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found",
+            detail="Could not validate credentials",
             headers={"WWW-Authenticate": "Bearer"},
         )
-
     return user
 
 
 async def get_current_active_user(current_user: User = Depends(get_current_user)) -> User:
     """Dependency to get current active user."""
-    # Add additional checks here if needed (e.g., user is not disabled)
+    # Add logic for checking if user is active if needed
     return current_user

@@ -49,11 +49,21 @@ async def create_tables():
             )
         ''')
 
-        # Create nodes table
+        # Create nodes table - safely handle ENUM types
         await conn.execute('''
-            CREATE TYPE node_type AS ENUM ('outline', 'act', 'episode', 'script', 'shot', 'character', 'scene');
-            CREATE TYPE ai_status AS ENUM ('none', 'pending', 'generating', 'done', 'failed');
+            DO $$
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'node_type') THEN
+                    CREATE TYPE node_type AS ENUM ('outline', 'act', 'episode', 'script', 'shot', 'character', 'scene');
+                END IF;
+                IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'ai_status') THEN
+                    CREATE TYPE ai_status AS ENUM ('none', 'pending', 'generating', 'done', 'failed');
+                END IF;
+            END
+            $$;
+        ''')
 
+        await conn.execute('''
             CREATE TABLE IF NOT EXISTS nodes (
                 id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                 project_id UUID REFERENCES projects(id) ON DELETE CASCADE,
@@ -72,8 +82,16 @@ async def create_tables():
 
         # Create node_resources table
         await conn.execute('''
-            CREATE TYPE resource_type AS ENUM ('character', 'scene');
+            DO $$
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'resource_type') THEN
+                    CREATE TYPE resource_type AS ENUM ('character', 'scene');
+                END IF;
+            END
+            $$;
+        ''')
 
+        await conn.execute('''
             CREATE TABLE IF NOT EXISTS node_resources (
                 id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                 node_id UUID REFERENCES nodes(id) ON DELETE CASCADE,

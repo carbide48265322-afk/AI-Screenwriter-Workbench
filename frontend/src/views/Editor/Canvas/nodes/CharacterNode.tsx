@@ -11,64 +11,42 @@ const CharacterNode = memo(({ data, selected }: NodeProps) => {
   const content = (data?.content as CharacterContent) || {}
   const name = content.name || data?.title || '未命名人物'
 
-  const getRoleStyles = () => {
-    switch (content.role) {
-      case '主角':
-        return { borderColor: '#fb7185', bgColor: '#fff1f2' }
-      case '配角':
-        return { borderColor: '#60a5fa', bgColor: '#eff6ff' }
-      case '反派':
-        return { borderColor: '#4b5563', bgColor: '#f3f4f6' }
-      case '龙套':
-        return { borderColor: '#d1d5db', bgColor: '#f9fafb' }
-      default:
-        return { borderColor: '#a78bfa', bgColor: '#f5f3ff' }
-    }
-  }
-
-  const { borderColor, bgColor } = getRoleStyles()
-
   return (
     <div
       style={{
-        padding: '8px 12px',
-        borderRadius: '8px',
-        border: selected ? '2px solid #3b82f6' : `2px solid ${borderColor}`,
-        backgroundColor: bgColor,
-        minWidth: '280px',
-        maxWidth: '350px',
-        boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
+        padding: '16px',
+        borderRadius: '16px',
+        border: selected ? '2px solid #3b82f6' : '2px solid rgba(255, 255, 255, 0.1)',
+        backgroundColor: '#1e293b',
+        color: 'white',
+        minWidth: '320px',
+        maxWidth: '400px',
+        boxShadow: selected ? '0 0 20px rgba(59, 130, 246, 0.3)' : '0 4px 6px -1px rgb(0 0 0 / 0.3)',
+        transition: 'all 0.2s',
       }}
     >
       <Handle type="target" position={Position.Top} />
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <div style={{
-          width: '32px',
-          height: '32px',
-          borderRadius: '50%',
-          background: 'linear-gradient(to bottom right, #a78bfa, #8b5cf6)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: 'white',
-          fontWeight: 700,
-          fontSize: '14px',
-        }}>
-          {String(name).charAt(0)}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
+        <div style={{ width: '36px', height: '36px', borderRadius: '10px', backgroundColor: 'rgba(255, 255, 255, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
         </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <h4 style={{ fontWeight: 600, fontSize: '14px', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {String(name)}
-          </h4>
-          {content.role && (
-            <span style={{ fontSize: '12px', color: '#6b7280' }}>{content.role}</span>
-          )}
+        <div>
+          <span style={{ fontSize: '11px', fontWeight: 500, padding: '2px 6px', backgroundColor: 'rgba(255, 255, 255, 0.1)', borderRadius: '4px', color: '#94a3b8' }}>
+            {content.role || '人物'}
+          </span>
         </div>
       </div>
 
+      <h3 style={{ fontWeight: 600, fontSize: '16px', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        {String(name)}
+      </h3>
+
       {content.age && (
-        <p style={{ fontSize: '12px', color: '#6b7280', marginTop: '4px', marginBottom: 0 }}>
+        <p style={{ fontSize: '13px', color: '#94a3b8', marginTop: '8px', marginBottom: 0 }}>
           {content.age}岁
         </p>
       )}

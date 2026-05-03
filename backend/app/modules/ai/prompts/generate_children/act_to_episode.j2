@@ -1,0 +1,43 @@
+# Prompt Template: Act to Episode Generation
+# 功能：根据分幕节点生成分集节点
+
+{% macro render_content(node) -%}
+{% if node.content.summary %}{{ node.content.summary }}
+{% elif node.content.text %}{{ node.content.text }}
+{% endif %}
+{%- endmacro %}
+
+{% if parent_chain %}
+{% for ancestor in parent_chain %}
+{% if loop.first %}
+【故事主题】
+{{ ancestor.content.theme or ancestor.content.summary or '未设定主题' }}
+{% endif %}
+{% endfor %}
+{% endif %}
+
+【当前分幕】
+标题：{{ current_node.title }}
+{% if render_content(current_node) %}
+内容：{{ render_content(current_node) }}
+{% endif %}
+
+{% if referenced_nodes %}
+【引用内容】
+{% for ref_node in referenced_nodes %}
+- {{ ref_node.title or ref_node.type }}: {{ render_content(ref_node) or '无内容' }}
+{% endfor %}
+{% endif %}
+
+{% if sibling_nodes %}
+【已存在的集数】
+{% for sibling in sibling_nodes %}
+- {{ sibling.title }}: {{ sibling.content.summary or '无摘要' }}
+{% endfor %}
+{% endif %}
+
+请生成 {{ count }} 集分集，要求：
+1. 每集包含集数和简要剧情梗概
+2. 集数之间有逻辑连贯性
+3. 包含关键情节点和冲突
+4. 避免与已存在的集数内容重复

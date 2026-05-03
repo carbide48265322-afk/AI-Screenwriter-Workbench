@@ -1,4 +1,4 @@
-export type NodeType = 'outline' | 'act' | 'episode' | 'script' | 'shot' | 'character' | 'scene'
+export type NodeType = 'text' | 'image' | 'video' | 'video_composite' | 'audio' | 'script'
 
 export type AIStatus = 'none' | 'pending' | 'generating' | 'done' | 'failed'
 
@@ -8,34 +8,6 @@ export interface NodeContent {
   [key: string]: unknown
 }
 
-export interface CharacterContent {
-  name: string
-  role: string
-  age?: number
-  appearance?: string
-  personality?: string
-}
-
-export interface SceneContent {
-  name: string
-  type: 'interior' | 'exterior'
-  description?: string
-}
-
-export interface ScriptContent {
-  dialogue?: string
-  action?: string
-  scene_heading?: string
-}
-
-export interface ShotContent {
-  shot_number: number
-  description: string
-  camera_angle?: string
-  duration?: number
-  prompt?: string
-}
-
 export interface Node {
   id: string
   project_id: string
@@ -43,7 +15,7 @@ export interface Node {
   type: NodeType
   title: string
   sort_order: number
-  content: NodeContent | CharacterContent | SceneContent | ScriptContent | ShotContent
+  content: NodeContent
   meta: Record<string, unknown>
   version: number
   ai_status: AIStatus

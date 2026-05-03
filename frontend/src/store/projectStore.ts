@@ -3,7 +3,7 @@ import { api } from '../services/api'
 
 interface Project {
   id: string
-  name: string
+  title: string
   description?: string
   status: string
   created_at: string
@@ -17,8 +17,8 @@ interface ProjectStore {
   error: string | null
   fetchProjects: () => Promise<void>
   fetchProject: (id: string) => Promise<void>
-  createProject: (name: string, description?: string) => Promise<Project | null>
-  updateProject: (id: string, name: string, description?: string) => Promise<void>
+  createProject: (title: string, description?: string) => Promise<Project | null>
+  updateProject: (id: string, title: string, description?: string) => Promise<void>
   deleteProject: (id: string) => Promise<void>
   setCurrentProject: (project: Project | null) => void
   clearError: () => void
@@ -50,10 +50,10 @@ export const useProjectStore = create<ProjectStore>((set) => ({
     }
   },
 
-  createProject: async (name: string, description?: string) => {
+  createProject: async (title: string, description?: string) => {
     set({ isLoading: true, error: null })
     try {
-      const project = await api.post<Project>('/projects', { name, description })
+      const project = await api.post<Project>('/projects', { title, description })
       set((state) => ({ projects: [...state.projects, project], isLoading: false }))
       return project
     } catch (error) {
@@ -62,10 +62,10 @@ export const useProjectStore = create<ProjectStore>((set) => ({
     }
   },
 
-  updateProject: async (id: string, name: string, description?: string) => {
+  updateProject: async (id: string, title: string, description?: string) => {
     set({ isLoading: true, error: null })
     try {
-      const project = await api.put<Project>(`/projects/${id}`, { name, description })
+      const project = await api.put<Project>(`/projects/${id}`, { title, description })
       set((state) => ({
         projects: state.projects.map((p) => (p.id === id ? project : p)),
         currentProject: state.currentProject?.id === id ? project : state.currentProject,

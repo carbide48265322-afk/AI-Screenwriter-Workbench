@@ -1,8 +1,8 @@
 from typing import Optional
 from uuid import UUID
+from datetime import datetime, timezone
 
 from pydantic import BaseModel, EmailStr, Field
-from datetime import datetime
 
 
 class UserBase(BaseModel):
@@ -45,4 +45,4 @@ class Token(BaseModel):
 class TokenData(BaseModel):
     """Schema for token payload data."""
     user_id: Optional[UUID] = None
-    exp: Optional[datetime] = None
+    exp: Optional[int] = None

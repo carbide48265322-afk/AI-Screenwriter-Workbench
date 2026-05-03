@@ -1,0 +1,25 @@
+# Prompt Template: Shot Polishing
+# 功能：润色分镜内容
+
+【原始分镜】
+{% if current_node.content.shots %}
+{% for shot in current_node.content.shots %}
+{% if shot.description %}
+- {{ shot.description }}
+{% if shot.english_prompt %}
+  [英文提示词]: {{ shot.english_prompt }}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% else %}
+- {{ current_node.content.description }}
+{% if current_node.content.english_prompt %}
+  [英文提示词]: {{ current_node.content.english_prompt }}
+{% endif %}
+{% endif %}
+
+请对上述分镜进行润色，要求：
+1. 优化镜头描述，增加画面感
+2. 补充摄像机运动细节
+3. 完善英文提示词，使其更适合 AI 绘图工具
+4. 保持镜头之间的连贯性

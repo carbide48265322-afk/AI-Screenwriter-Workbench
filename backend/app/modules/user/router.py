@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Form, Body
 from sqlalchemy.ext.asyncio import AsyncSession
+from datetime import datetime, timezone
 
 from app.db.session import get_db
 from app.modules.user.schema import UserCreate, UserResponse, UserUpdate, Token
@@ -108,9 +109,9 @@ async def refresh_token(
     try:
         token_data = decode_token(refresh_token)
         
-        if token_data.exp and hasattr(token_data, 'exp'):
-            from datetime import datetime
-            if datetime.utcnow() > token_data.exp:
+        if token_data.exp is not None:
+            token_exp = datetime.fromtimestamp(token_data.exp, tz=timezone.utc)
+            if datetime.now(timezone.utc) > token_exp:
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,
                     detail="Refresh token has expired",

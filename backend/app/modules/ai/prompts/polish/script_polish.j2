@@ -1,0 +1,18 @@
+# Prompt Template: Script Polishing
+# 功能：润色剧本内容
+
+{% macro get_text(node) -%}
+{% if node.content.text %}{{ node.content.text }}
+{% elif node.content.dialogues %}{% for d in node.content.dialogues %}{{ d.text }}
+{% endfor %}{% endif %}
+{%- endmacro %}
+
+【原始剧本】
+{{ get_text(current_node) }}
+
+请对上述剧本进行润色，要求：
+1. 优化对白，使其更自然、更具表现力
+2. 增强场景描述的画面感
+3. 保持原有的剧情走向
+4. 注意人物性格的一致性
+5. 适当加入一些细节描写

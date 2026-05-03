@@ -1,0 +1,35 @@
+# Prompt Template: Outline to Act Generation
+# 功能：根据大纲节点生成分幕节点
+
+{% macro render_content(node) -%}
+{% if node.content.summary %}{{ node.content.summary }}
+{% elif node.content.text %}{{ node.content.text }}
+{% endif %}
+{%- endmacro %}
+
+{% if parent_chain %}
+{% for ancestor in parent_chain %}
+{% if loop.first %}
+【故事主题】
+{{ ancestor.content.theme or ancestor.content.summary or '未设定主题' }}
+{% endif %}
+{% endfor %}
+{% endif %}
+
+【当前大纲】
+标题：{{ current_node.title }}
+{% if render_content(current_node) %}
+内容：{{ render_content(current_node) }}
+{% endif %}
+
+{% if referenced_nodes %}
+【引用内容】
+{% for ref_node in referenced_nodes %}
+- {{ ref_node.title or ref_node.type }}: {{ render_content(ref_node) or '无内容' }}
+{% endfor %}
+{% endif %}
+
+请生成 {{ count }} 个分幕，要求：
+1. 每个分幕包含标题和简要剧情摘要
+2. 分幕之间有清晰的起承转合
+3. 符合故事的整体主题和基调

@@ -3,6 +3,7 @@ import { devtools, persist } from 'zustand/middleware'
 import { produce, enablePatches, applyPatches, type Patch } from 'immer'
 import type { RFNode, RFEdge, Viewport, CanvasState } from '../types/canvas'
 import { generateId } from '../lib/utils'
+import type { HandleInfo } from '../views/Editor/Canvas/hooks/useMagnetSnap'
 
 enablePatches()
 
@@ -191,11 +192,17 @@ interface CanvasStore {
     x: number
     y: number
   } | null
+  isSnapEnabled: boolean
+  isMiniMapVisible: boolean
   past: Patch[][]
   future: Patch[][]
   maxHistory: number
   canUndo: boolean
   canRedo: boolean
+
+  activeHandle: HandleInfo | null
+  snappedHandle: HandleInfo | null
+  mousePosition: { x: number; y: number }
 
   setNodes: (nodes: RFNode[] | ((nodes: RFNode[]) => RFNode[])) => void
   setEdges: (edges: RFEdge[] | ((edges: RFEdge[]) => RFEdge[])) => void
@@ -207,6 +214,12 @@ interface CanvasStore {
   setCanvasData: (data: { nodes: RFNode[]; edges: RFEdge[]; viewport: Viewport }) => void
   showContextMenu: (nodeId: string | null, x: number, y: number) => void
   hideContextMenu: () => void
+  setIsSnapEnabled: (enabled: boolean) => void
+  setIsMiniMapVisible: (visible: boolean) => void
+
+  setActiveHandle: (handle: HandleInfo | null) => void
+  setSnappedHandle: (handle: HandleInfo | null) => void
+  setMousePosition: (pos: { x: number; y: number }) => void
 
   addNode: (node: RFNode) => void
   updateNode: (id: string, data: Partial<RFNode['data']>) => void
@@ -237,11 +250,16 @@ const initialState = {
   isDirty: false,
   copiedNodeId: null,
   contextMenu: null,
+  isSnapEnabled: true,
+  isMiniMapVisible: true,
   past: [],
   future: [],
   maxHistory: 50,
   canUndo: false,
   canRedo: false,
+  activeHandle: null,
+  snappedHandle: null,
+  mousePosition: { x: 0, y: 0 },
 }
 
 export const useCanvasStore = create<CanvasStore>()(
@@ -351,6 +369,16 @@ export const useCanvasStore = create<CanvasStore>()(
         setIsDirty: (isDirty) => set({ isDirty }),
 
         setCopiedNodeId: (id) => set({ copiedNodeId: id }),
+
+        setIsSnapEnabled: (enabled) => set({ isSnapEnabled: enabled }),
+
+        setIsMiniMapVisible: (visible) => set({ isMiniMapVisible: visible }),
+
+        setActiveHandle: (handle) => set({ activeHandle: handle }),
+
+        setSnappedHandle: (handle) => set({ snappedHandle: handle }),
+
+        setMousePosition: (pos) => set({ mousePosition: pos }),
 
         setCanvasData: (data) => {
           set({

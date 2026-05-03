@@ -12,7 +12,7 @@ export const ProjectList: React.FC<ProjectListProps> = ({ onSelectProject }) => 
   const { user, logout } = useUserStore()
   const { projects, isLoading, fetchProjects, createProject, deleteProject } = useProjectStore()
   const [showCreateModal, setShowCreateModal] = useState(false)
-  const [projectName, setProjectName] = useState('')
+  const [projectTitle, setProjectTitle] = useState('')
   const [projectDescription, setProjectDescription] = useState('')
 
   useEffect(() => {
@@ -20,11 +20,11 @@ export const ProjectList: React.FC<ProjectListProps> = ({ onSelectProject }) => 
   }, [fetchProjects])
 
   const handleCreateProject = async () => {
-    if (!projectName) return
-    const project = await createProject(projectName, projectDescription)
+    if (!projectTitle) return
+    const project = await createProject(projectTitle, projectDescription)
     if (project) {
       setShowCreateModal(false)
-      setProjectName('')
+      setProjectTitle('')
       setProjectDescription('')
     }
   }
@@ -70,7 +70,7 @@ export const ProjectList: React.FC<ProjectListProps> = ({ onSelectProject }) => 
               >
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
-                    <h3 className="text-lg font-semibold text-white">{project.name}</h3>
+                    <h3 className="text-lg font-semibold text-white">{project.title}</h3>
                     {project.description && (
                       <p className="text-slate-400 mt-2 text-sm">{project.description}</p>
                     )}
@@ -107,8 +107,8 @@ export const ProjectList: React.FC<ProjectListProps> = ({ onSelectProject }) => 
                 <div>
                   <label className="block text-sm font-medium text-slate-300 mb-2">项目名称</label>
                   <Input
-                    value={projectName}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setProjectName(e.target.value)}
+                    value={projectTitle}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setProjectTitle(e.target.value)}
                     placeholder="例如：我的第一部电影"
                   />
                 </div>
@@ -126,7 +126,7 @@ export const ProjectList: React.FC<ProjectListProps> = ({ onSelectProject }) => 
                   <Button
                     className="flex-1"
                     onClick={handleCreateProject}
-                    disabled={!projectName}
+                    disabled={!projectTitle}
                   >
                     创建
                   </Button>
@@ -134,7 +134,7 @@ export const ProjectList: React.FC<ProjectListProps> = ({ onSelectProject }) => 
                     variant="outline"
                     onClick={() => {
                       setShowCreateModal(false)
-                      setProjectName('')
+                      setProjectTitle('')
                       setProjectDescription('')
                     }}
                   >
