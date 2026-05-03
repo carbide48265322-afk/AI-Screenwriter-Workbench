@@ -1,11 +1,10 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useCallback, useRef, useEffect } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { useCanvasStore } from '../../../../store/canvasStore';
 
 const APPEAR_THRESHOLD = 40;
 const SNAP_THRESHOLD = 20;
 const DISAPPEAR_THRESHOLD = 50;
-const THROTTLE_MS = 16; // 约60fps
 
 export interface HandleInfo {
   nodeId: string;
@@ -32,25 +31,23 @@ export const useMagnetSnap = () => {
   const activeHandle = useCanvasStore(state => state.activeHandle);
   const snappedHandle = useCanvasStore(state => state.snappedHandle);
   const viewport = useCanvasStore(state => state.viewport);
-
   const mousePosition = useCanvasStore(state => state.mousePosition);
-
-  const [isDragging, setIsDragging] = useState(false);
 
   const mousePosRef = useRef({ x: 0, y: 0 });
   const originalHandlePosRef = useRef<HandleInfo | null>(null);
-  const lastMoveTime = useRef(0);
+  const animationFrameRef = useRef<number | null>(null);
+  const isDraggingRef = useRef(false);
+  const lastHandlesRef = useRef<HandleInfo[]>([]);
 
-  const getCanvasBounds = useCallback(() => {
-    const canvas = document.querySelector('.react-flow');
-    if (!canvas) return null;
-    return canvas.getBoundingClientRect();
+  // 1. 距离计算基准确保正确 - 使用屏幕坐标直接计算
+  const getDistance = useCallback((mouseX: number, mouseY: number, handleX: number, handleY: number): number => {
+    const dx = mouseX - handleX;
+    const dy = mouseY - handleY;
+    return Math.sqrt(dx * dx + dy * dy);
   }, []);
 
+  // 2. 获取所有连接点 - 缓存上次结果
   const getAllHandles = useCallback((): HandleInfo[] => {
-    const bounds = getCanvasBounds();
-    if (!bounds) return [];
-
     const nodes = getNodes();
     const handles: HandleInfo[] = [];
 
@@ -77,72 +74,109 @@ export const useMagnetSnap = () => {
       });
     });
 
+    lastHandlesRef.current = handles;
     return handles;
-  }, [getNodes, getCanvasBounds]);
+  }, [getNodes]);
 
-  const getDistanceToHandle = useCallback((mouseX: number, mouseY: number, handle: HandleInfo): number => {
-    const dx = mouseX - handle.screenX;
-    const dy = mouseY - handle.screenY;
-    return Math.sqrt(dx * dx + dy * dy);
-  }, []);
+  // 3. 性能优化：核心更新逻辑，只调用一次 getAllHandles
+  const updateState = useCallback(() => {
+    const mouseX = mousePosRef.current.x;
+    const mouseY = mousePosRef.current.y;
 
-  const findClosestHandle = useCallback((mouseX: number, mouseY: number, threshold: number): HandleInfo | null => {
-    const handles = getAllHandles();
-    let minDistance = threshold;
-    let closest: HandleInfo | null = null;
-
-    handles.forEach(handle => {
-      const distance = getDistanceToHandle(mouseX, mouseY, handle);
-      if (distance < minDistance) {
-        minDistance = distance;
-        closest = handle;
-      }
-    });
-
-    return closest;
-  }, [getAllHandles, getDistanceToHandle]);
-
-  const handleMouseMove = useCallback((e: MouseEvent) => {
-    const now = Date.now();
-    if (now - lastMoveTime.current < THROTTLE_MS) return;
-    lastMoveTime.current = now;
-
-    const mouseX = e.clientX;
-    const mouseY = e.clientY;
-    mousePosRef.current = { x: mouseX, y: mouseY };
     setMousePosition({ x: mouseX, y: mouseY });
 
     if (snappedHandle) {
-      const distance = getDistanceToHandle(mouseX, mouseY, snappedHandle);
+      // 吸附状态：跟随鼠标
+      const updatedHandle: HandleInfo = {
+        ...snappedHandle,
+        screenX: mouseX,
+        screenY: mouseY,
+      };
+      setSnappedHandle(updatedHandle);
+
+      // 检查是否超出原始位置范围
+      const original = originalHandlePosRef.current || snappedHandle;
+      const distance = getDistance(mouseX, mouseY, original.screenX, original.screenY);
 
       if (distance > DISAPPEAR_THRESHOLD) {
         setSnappedHandle(null);
         setActiveHandle(null);
         originalHandlePosRef.current = null;
+        isDraggingRef.current = false;
       }
+      
+      animationFrameRef.current = null;
       return;
     }
 
-    const snapHandle = findClosestHandle(mouseX, mouseY, SNAP_THRESHOLD);
+    // 性能优化：只调用一次 getAllHandles
+    const handles = getAllHandles();
+    let minSnapDist = SNAP_THRESHOLD;
+    let snapHandle: HandleInfo | null = null;
+    let minAppearDist = APPEAR_THRESHOLD;
+    let appearHandle: HandleInfo | null = null;
+
+    // 一次遍历找出所有候选
+    for (const handle of handles) {
+      const distance = getDistance(mouseX, mouseY, handle.screenX, handle.screenY);
+      
+      if (distance < minSnapDist) {
+        minSnapDist = distance;
+        snapHandle = handle;
+      } else if (distance < minAppearDist) {
+        minAppearDist = distance;
+        appearHandle = handle;
+      }
+    }
+
+    // 优先处理吸附
     if (snapHandle) {
       originalHandlePosRef.current = snapHandle;
       setSnappedHandle(snapHandle);
+      animationFrameRef.current = null;
       return;
     }
 
-    const appearHandle = findClosestHandle(mouseX, mouseY, APPEAR_THRESHOLD);
-    if (appearHandle && (!activeHandle || activeHandle.handleId !== appearHandle.handleId)) {
-      setActiveHandle(appearHandle);
-    } else if (!appearHandle && activeHandle) {
+    // 处理显示/隐藏
+    if (appearHandle) {
+      if (!activeHandle || activeHandle.handleId !== appearHandle.handleId) {
+        setActiveHandle(appearHandle);
+      }
+    } else if (activeHandle) {
       setActiveHandle(null);
     }
-  }, [snappedHandle, activeHandle, findClosestHandle, getDistanceToHandle]);
+
+    animationFrameRef.current = null;
+  }, [snappedHandle, activeHandle, getAllHandles, getDistance, setActiveHandle, setSnappedHandle, setMousePosition]);
+
+  const handleMouseMove = useCallback((e: MouseEvent) => {
+    mousePosRef.current = { x: e.clientX, y: e.clientY };
+
+    if (!animationFrameRef.current) {
+      animationFrameRef.current = requestAnimationFrame(updateState);
+    }
+  }, [updateState]);
 
   const handleMouseUp = useCallback(() => {
-    if (snappedHandle) {
-      const targetHandle = findClosestHandle(mousePosRef.current.x, mousePosRef.current.y, SNAP_THRESHOLD);
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current);
+      animationFrameRef.current = null;
+    }
 
-      if (targetHandle && targetHandle.nodeId !== snappedHandle.nodeId) {
+    if (snappedHandle) {
+      const handles = lastHandlesRef.current.length > 0 ? lastHandlesRef.current : getAllHandles();
+      let targetHandle: HandleInfo | null = null;
+      let minDistance = SNAP_THRESHOLD;
+
+      for (const handle of handles) {
+        const distance = getDistance(mousePosRef.current.x, mousePosRef.current.y, handle.screenX, handle.screenY);
+        if (distance < minDistance && handle.nodeId !== snappedHandle.nodeId) {
+          minDistance = distance;
+          targetHandle = handle;
+        }
+      }
+
+      if (targetHandle) {
         console.log('创建连线:', {
           source: snappedHandle.nodeId,
           target: targetHandle.nodeId,
@@ -152,15 +186,15 @@ export const useMagnetSnap = () => {
       setSnappedHandle(null);
       setActiveHandle(null);
       originalHandlePosRef.current = null;
-      setIsDragging(false);
+      isDraggingRef.current = false;
     }
-  }, [snappedHandle, findClosestHandle]);
+  }, [snappedHandle, getAllHandles, getDistance, setActiveHandle, setSnappedHandle]);
 
   const startDrag = useCallback((handle: HandleInfo) => {
-    setIsDragging(true);
+    isDraggingRef.current = true;
     setSnappedHandle(handle);
     originalHandlePosRef.current = handle;
-  }, []);
+  }, [setSnappedHandle]);
 
   useEffect(() => {
     setSnappedHandle(null);
@@ -178,6 +212,9 @@ export const useMagnetSnap = () => {
     canvas.addEventListener('mouseup', onMouseUp);
 
     return () => {
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current);
+      }
       canvas.removeEventListener('mousemove', onMouseMove);
       canvas.removeEventListener('mouseup', onMouseUp);
     };
@@ -186,7 +223,7 @@ export const useMagnetSnap = () => {
   return {
     activeHandle,
     snappedHandle,
-    isDragging,
+    isDragging: isDraggingRef.current,
     mousePosition,
     startDrag,
   };

@@ -17,6 +17,7 @@ const OutlineNode = memo(({ data, selected }: NodeProps) => {
         maxWidth: '400px',
         boxShadow: selected ? '0 0 20px rgba(59, 130, 246, 0.3)' : '0 4px 6px -1px rgb(0 0 0 / 0.3)',
         transition: 'all 0.2s',
+        overflow: 'visible',
       }}
     >
       <Handle type="target" position={Position.Top} />

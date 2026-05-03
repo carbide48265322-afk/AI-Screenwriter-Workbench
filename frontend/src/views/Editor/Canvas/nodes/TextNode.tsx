@@ -29,6 +29,7 @@ const TextNode = memo(({ data, selected, id }: NodeProps) => {
         maxWidth: '400px',
         boxShadow: selected ? '0 0 20px rgba(59, 130, 246, 0.3)' : '0 4px 6px -1px rgb(0 0 0 / 0.3)',
         transition: 'all 0.2s',
+        overflow: 'visible',
       }}
     >
       <MagneticHandle type="target" position="left" nodeId={id} isSelected={selected || false} isActive={leftHandleActive} isSnapped={leftHandleSnapped} snapPosition={leftHandleSnapped ? mousePosition : undefined} />

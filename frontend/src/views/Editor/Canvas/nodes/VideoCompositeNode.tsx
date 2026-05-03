@@ -1,9 +1,19 @@
 import { memo } from 'react'
 import type { NodeProps } from '@xyflow/react'
 import MagneticHandle from '../MagneticHandle'
+import { useCanvasStore } from '../../../../store/canvasStore'
 
 const VideoCompositeNode = memo(({ data, selected, id }: NodeProps) => {
   const title = data?.title || '未命名视频合成'
+  
+  const activeHandle = useCanvasStore(state => state.activeHandle)
+  const snappedHandle = useCanvasStore(state => state.snappedHandle)
+  const mousePosition = useCanvasStore(state => state.mousePosition)
+  
+  const leftHandleActive = activeHandle?.nodeId === id && activeHandle?.position === 'left'
+  const leftHandleSnapped = snappedHandle?.nodeId === id && snappedHandle?.position === 'left'
+  const rightHandleActive = activeHandle?.nodeId === id && activeHandle?.position === 'right'
+  const rightHandleSnapped = snappedHandle?.nodeId === id && snappedHandle?.position === 'right'
   const content = data?.content as {
     status?: 'pending' | 'processing' | 'completed' | 'failed'
     progress?: number
@@ -32,6 +42,7 @@ const VideoCompositeNode = memo(({ data, selected, id }: NodeProps) => {
     <div
       data-node-id={id}
       style={{
+        position: 'relative',
         padding: '16px',
         borderRadius: '16px',
         border: selected ? '2px solid #3b82f6' : '2px solid rgba(255, 255, 255, 0.1)',
@@ -41,9 +52,10 @@ const VideoCompositeNode = memo(({ data, selected, id }: NodeProps) => {
         maxWidth: '400px',
         boxShadow: selected ? '0 0 20px rgba(59, 130, 246, 0.3)' : '0 4px 6px -1px rgb(0 0 0 / 0.3)',
         transition: 'all 0.2s',
+        overflow: 'visible',
       }}
     >
-      <MagneticHandle type="target" position="left" nodeId={id} isSelected={selected || false} />
+      <MagneticHandle type="target" position="left" nodeId={id} isSelected={selected || false} isActive={leftHandleActive} isSnapped={leftHandleSnapped} snapPosition={leftHandleSnapped ? mousePosition : undefined} />
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
         <div style={{ width: '36px', height: '36px', borderRadius: '10px', backgroundColor: 'rgba(255, 255, 255, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

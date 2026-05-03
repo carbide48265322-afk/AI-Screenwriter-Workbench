@@ -19,7 +19,6 @@ import { debounce } from '../../../lib/utils';
 import CustomNode from './CustomNode';
 import { ContextMenu } from './ContextMenu';
 import { BottomToolbar } from '../Toolbar/BottomToolbar';
-import { useMagnetSnap } from './hooks/useMagnetSnap';
 
 const nodeTypes = {
   text: CustomNode,
@@ -31,11 +30,6 @@ const nodeTypes = {
 };
 
 const defaultViewport = { x: 0, y: 0, zoom: 0.5 };
-
-const MagnetSnapController = () => {
-  useMagnetSnap();
-  return null;
-};
 
 const CanvasFlow = () => {
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
@@ -154,7 +148,6 @@ const CanvasFlow = () => {
           />
         )}
         <ContextMenu />
-        <MagnetSnapController />
       </ReactFlow>
     </div>
   );
